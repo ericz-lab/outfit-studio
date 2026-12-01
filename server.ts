@@ -1,22 +1,50 @@
-// The app's server: the page and its API on the port ai-space gives it, loopback only.
-// Bun only, no dependencies to install: `space app build` packs these files as they are.
+// Outfit Studio server: serves the bundled try-on page and its local API on loopback.
+// Bun built-ins only, no dependencies to install: `space app build` packs these files as they are.
+import { join } from "node:path";
 import page from "./public/index.html";
+import { OutfitService } from "./src/api.ts";
+import { createSpaceImageGenerator } from "./src/model.ts";
+import { LookStore } from "./src/store.ts";
 
 const port = Number(process.env.PORT) || 8710;
+const dataDir = process.env.SPACE_APP_DATA_DIR || join(import.meta.dir, "data");
 
-Bun.serve({
+const store = new LookStore(dataDir);
+await store.init();
+const interrupted = store.markInterrupted();
+
+const generator = createSpaceImageGenerator();
+const service = new OutfitService({
+  store,
+  connected: generator.connected,
+  generate: generator.generate,
+});
+
+const server = Bun.serve({
   hostname: "127.0.0.1",
   port,
-  // Bun closes a request idle for 10 s by default; a stream or a model call can be quiet longer.
+  // Image calls and polling can sit idle longer than Bun's 10s default.
   idleTimeout: 255,
-  // Without this Bun serves the page in development mode, whose hot-reload socket stays open while
-  // the page is; the Space counts that as use and refuses to upgrade or stop the app.
+  // Disable Bun's dev hot-reload socket so the Space does not hold an artificial lease.
   development: false,
+  // Accept up to 16 MB multipart requests (two optimized images + fields).
+  maxRequestBodySize: 16 * 1024 * 1024,
   routes: {
     "/": page,
     "/healthz": new Response("ok"),
-    "/api/hello": () => Response.json({ ok: true, message: "Hello from Outfit Studio", time: new Date().toISOString() }),
+    ...service.routes(),
   },
 });
 
-console.log(`outfit-studio listening on http://127.0.0.1:${port}`);
+console.log(
+  `outfit-studio listening on http://127.0.0.1:${port}${generator.connected() ? "" : " (not connected to Space API)"}${interrupted ? ` (marked ${interrupted} interrupted run(s))` : ""}`,
+);
+
+const shutdown = () => {
+  service.abortAll();
+  server.stop(true);
+  store.close();
+  process.exit(0);
+};
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);

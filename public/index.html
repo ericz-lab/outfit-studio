@@ -5,9 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Outfit Studio</title>
     <link rel="icon" href="../icon.svg" type="image/svg+xml" />
-    <!-- Theme and language before the first paint (docs/app-spec.md#app-pages in ai-space): the
-         theme from ?theme, then the saved choice, else the system's; the language from ?lang, then
-         the saved choice, then the browser. app.ts keeps them in step with the two buttons. -->
+    <!-- Theme and language before the first paint (docs/app-spec.md#app-pages in ai-space). -->
     <script>
       (function () {
         var d = document.documentElement, q = new URLSearchParams(location.search);
@@ -20,17 +18,32 @@
       })();
     </script>
     <link rel="stylesheet" href="./style.css" />
-    <!-- Time in use for the panel (docs/usage.md). Added at run time: the bundler cannot resolve /_space/. -->
+    <!-- Time in use for the panel (docs/usage.md). Added at runtime so Bun's bundler ignores /_space/. -->
     <script>(function(){var s=document.createElement("script");s.src="/_space/usage.js";s.defer=true;document.head.appendChild(s)})()</script>
-    <!-- The space's Fix this button (docs/feedback.md): shows only when Settings → Fix this turns it on for this app. -->
+    <!-- The space's Fix this button (docs/feedback.md). -->
     <script>(function(){var s=document.createElement("script");s.src="/_space/feedback.js";s.defer=true;document.head.appendChild(s)})()</script>
   </head>
   <body>
-    <!-- Full-bleed: the bar and main fill the window; nothing frames the app. -->
+    <!-- Full-bleed studio shell: top bar + split workspace + bottom lookbook, separated by 1px rules. -->
     <header class="bar">
-      <img class="logo" src="../icon.svg" alt="" />
-      <h1 data-i18n="title"></h1>
+      <div class="brand">
+        <img class="logo" src="../icon.svg" alt="" />
+        <div class="brand-text">
+          <h1 id="brandTitle"></h1>
+          <span class="brand-sub" data-i18n="tagline"></span>
+        </div>
+      </div>
+
+      <div class="bar-pills" aria-hidden="false">
+        <span class="pill pill-accent" data-i18n="badgeStyles"></span>
+        <span class="pill" data-i18n="badgePrivacy"></span>
+      </div>
+
       <div class="prefs">
+        <span class="status-pill" id="statusPill" aria-live="polite">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText"></span>
+        </span>
         <div class="seg" role="group" id="langs">
           <button type="button" data-lang="zh" lang="zh-CN">中</button>
           <button type="button" data-lang="en" lang="en">EN</button>
@@ -38,9 +51,243 @@
         <button type="button" class="theme" id="theme"></button>
       </div>
     </header>
-    <main>
-      <p id="message" data-i18n="loading"></p>
+
+    <main class="workspace">
+      <!-- Left controls column -->
+      <aside class="controls" aria-label="Try-on controls" id="controlsPane">
+        <div class="controls-scroll">
+          <!-- Person photo upload card -->
+          <section class="panel-card">
+            <div class="card-head">
+              <div>
+                <h2 data-i18n="personTitle"></h2>
+                <p class="card-hint" data-i18n="personHint"></p>
+              </div>
+              <span class="req-tag" data-i18n="required"></span>
+            </div>
+            <div class="dropzone" id="personDrop" role="button" tabindex="0">
+              <input type="file" id="personInput" accept="image/jpeg,image/png,image/webp" hidden />
+              <div class="drop-empty" id="personEmpty">
+                <span class="drop-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                </span>
+                <strong data-i18n="uploadBtn"></strong>
+                <span class="drop-meta" data-i18n="uploadLimit"></span>
+              </div>
+              <div class="drop-preview" id="personPreview" hidden>
+                <img id="personImg" alt="" />
+                <div class="preview-bar">
+                  <span class="preview-meta" id="personMeta"></span>
+                  <div class="preview-actions">
+                    <button type="button" class="mini-btn" id="personReplace" data-i18n="replace"></button>
+                    <button type="button" class="mini-btn danger" id="personClear" data-i18n="clear"></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Garment reference upload card -->
+          <section class="panel-card">
+            <div class="card-head">
+              <div>
+                <h2 data-i18n="garmentTitle"></h2>
+                <p class="card-hint" data-i18n="garmentHint"></p>
+              </div>
+              <span class="opt-tag" data-i18n="optional"></span>
+            </div>
+            <div class="dropzone compact" id="garmentDrop" role="button" tabindex="0">
+              <input type="file" id="garmentInput" accept="image/jpeg,image/png,image/webp" hidden />
+              <div class="drop-empty" id="garmentEmpty">
+                <span class="drop-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                </span>
+                <strong data-i18n="uploadBtn"></strong>
+                <span class="drop-meta" data-i18n="garmentSub"></span>
+              </div>
+              <div class="drop-preview" id="garmentPreview" hidden>
+                <img id="garmentImg" alt="" />
+                <div class="preview-bar">
+                  <span class="preview-meta" id="garmentMeta"></span>
+                  <div class="preview-actions">
+                    <button type="button" class="mini-btn" id="garmentReplace" data-i18n="replace"></button>
+                    <button type="button" class="mini-btn danger" id="garmentClear" data-i18n="clear"></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Outfit description & presets -->
+          <section class="panel-card">
+            <div class="card-head">
+              <div>
+                <h2 data-i18n="promptTitle"></h2>
+                <p class="card-hint" data-i18n="promptHint"></p>
+              </div>
+            </div>
+            <textarea id="promptInput" rows="3" maxlength="2000"></textarea>
+            <div class="key-hint" data-i18n="enterHint"></div>
+            <div class="presets" id="presets" role="group"></div>
+          </section>
+
+          <!-- Garment scope & preservation options -->
+          <section class="panel-card">
+            <div class="option-block">
+              <span class="option-label" data-i18n="areaLabel"></span>
+              <div class="area-seg" id="areaSeg" role="group">
+                <button type="button" data-area="full" aria-pressed="true" data-i18n="area_full"></button>
+                <button type="button" data-area="top" aria-pressed="false" data-i18n="area_top"></button>
+                <button type="button" data-area="bottom" aria-pressed="false" data-i18n="area_bottom"></button>
+                <button type="button" data-area="outerwear" aria-pressed="false" data-i18n="area_outerwear"></button>
+              </div>
+            </div>
+            <label class="toggle-row" for="keepBg">
+              <input type="checkbox" id="keepBg" checked />
+              <span class="toggle-copy">
+                <strong data-i18n="keepBgLabel"></strong>
+                <small data-i18n="keepBgHint"></small>
+              </span>
+            </label>
+          </section>
+        </div>
+
+        <div class="controls-footer">
+          <div class="form-error" id="formError" role="alert" hidden></div>
+          <button type="button" class="primary-btn" id="generateBtn">
+            <svg class="spark-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.1 5.9L20 10l-5.9 2.1L12 18l-2.1-5.9L4 10l5.9-2.1L12 2Z"/></svg>
+            <span id="generateLabel" data-i18n="generateBtn"></span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right preview stage + bottom lookbook -->
+      <section class="stage-col">
+        <div class="stage-bar">
+          <div class="view-tabs" id="viewTabs" role="tablist">
+            <button type="button" role="tab" data-view="compare" aria-selected="true" data-i18n="viewCompare"></button>
+            <button type="button" role="tab" data-view="result" aria-selected="false" data-i18n="viewResult"></button>
+            <button type="button" role="tab" data-view="split" aria-selected="false" data-i18n="viewSplit"></button>
+            <button type="button" role="tab" data-view="original" aria-selected="false" data-i18n="viewOriginal"></button>
+          </div>
+          <div class="stage-actions">
+            <span class="meta-pill" id="lookMeta" hidden></span>
+            <button type="button" class="tool-btn" id="reuseBtn" hidden data-i18n="reuseAsPerson"></button>
+            <button type="button" class="tool-btn" id="regenBtn" hidden data-i18n="regenerate"></button>
+            <a class="tool-btn accent" id="downloadBtn" hidden download="outfit-studio.png" data-i18n="download"></a>
+            <button type="button" class="tool-btn danger" id="deleteBtn" hidden data-i18n="deleteLook"></button>
+          </div>
+        </div>
+
+        <div class="stage-canvas" id="stageCanvas">
+          <!-- Empty state -->
+          <div class="stage-empty" id="stageEmpty">
+            <div class="empty-visual" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="m21 16-5.2-5.2a1.4 1.4 0 0 0-2 0L6 18.6"/></svg>
+            </div>
+            <p class="empty-title" data-i18n="stageEmptyTitle"></p>
+            <p class="empty-sub" data-i18n="stageEmptySub"></p>
+            <div class="empty-steps">
+              <span class="step-chip"><span>1</span><em data-i18n="step1"></em></span>
+              <span class="step-arrow" aria-hidden="true">→</span>
+              <span class="step-chip"><span>2</span><em data-i18n="step2"></em></span>
+              <span class="step-arrow" aria-hidden="true">→</span>
+              <span class="step-chip"><span>3</span><em data-i18n="step3"></em></span>
+            </div>
+          </div>
+
+          <!-- Draft preview (person uploaded before running) -->
+          <div class="stage-draft" id="stageDraft" hidden>
+            <div class="draft-frame">
+              <img id="draftPersonImg" alt="" />
+              <div class="draft-garment-pip" id="draftGarmentPip" hidden>
+                <span class="pip-label" data-i18n="garmentRefTag"></span>
+                <img id="draftGarmentImg" alt="" />
+              </div>
+              <div class="draft-caption" data-i18n="draftReady"></div>
+            </div>
+          </div>
+
+          <!-- Running state -->
+          <div class="stage-running" id="stageRunning" hidden>
+            <div class="running-frame">
+              <img id="runningPersonImg" alt="" />
+              <div class="scan-overlay" aria-hidden="true"></div>
+              <div class="running-hud">
+                <span class="spinner" aria-hidden="true"></span>
+                <strong id="runningTitle"></strong>
+                <span class="running-timer" id="runningTimer">0s</span>
+                <button type="button" class="mini-btn danger" id="cancelBtn" data-i18n="cancelRun"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Error / canceled state -->
+          <div class="stage-error" id="stageError" hidden>
+            <div class="error-card">
+              <img id="errorPersonImg" alt="" />
+              <div class="error-body">
+                <strong id="errorTitle"></strong>
+                <p id="errorMessage"></p>
+                <button type="button" class="primary-btn compact" id="retryBtn" data-i18n="retry"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Done state: Compare slider / Result / Side-by-side / Original -->
+          <div class="stage-done" id="stageDone" hidden>
+            <div class="compare-wrap" id="compareWrap">
+              <img id="compareAfter" class="compare-img" alt="" />
+              <div class="compare-before-clip" id="compareClip">
+                <img id="compareBefore" class="compare-img" alt="" />
+              </div>
+              <span class="corner-tag left" data-i18n="beforeTag"></span>
+              <span class="corner-tag right" data-i18n="afterTag"></span>
+              <div class="compare-divider" id="compareDivider" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+                <span class="compare-knob" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <div class="single-wrap" id="singleWrap" hidden>
+              <img id="singleImg" alt="" />
+            </div>
+
+            <div class="split-wrap" id="splitWrap" hidden>
+              <figure class="split-pane">
+                <figcaption data-i18n="beforeTag"></figcaption>
+                <img id="splitBefore" alt="" />
+              </figure>
+              <span class="split-arrow" aria-hidden="true">→</span>
+              <figure class="split-pane">
+                <figcaption data-i18n="afterTag"></figcaption>
+                <img id="splitAfter" alt="" />
+              </figure>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom persistent Lookbook strip -->
+        <section class="lookbook" aria-label="Lookbook" id="lookbookSection">
+          <div class="lookbook-head">
+            <div class="lookbook-title-wrap">
+              <h3 data-i18n="lookbookTitle"></h3>
+              <span class="count-badge" id="lookbookCount">0</span>
+            </div>
+            <button type="button" class="mini-btn" id="newLookBtn" data-i18n="newLook"></button>
+          </div>
+          <div class="lookbook-strip" id="lookbookStrip"></div>
+        </section>
+      </section>
     </main>
+
+    <!-- Lightbox modal for full-screen zoom -->
+    <div class="lightbox" id="lightbox" hidden>
+      <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Close">×</button>
+      <img id="lightboxImg" alt="" />
+    </div>
+
     <script type="module" src="./app.ts"></script>
   </body>
 </html>
