@@ -17,6 +17,8 @@
         d.lang = /^zh/i.test(l) ? "zh-CN" : "en";
       })();
     </script>
+    <!-- Inside Space the system bar stands over the page (docs/app-spec.md#the-system-bar in ai-space). -->
+    <script>if (self !== top && /^space-bar /.test(name)) document.write('<script src="/_space/bar.js"><\/script>');</script>
     <link rel="stylesheet" href="./style.css" />
     <!-- Time in use for the panel (docs/usage.md). Added at runtime so Bun's bundler ignores /_space/. -->
     <script>(function(){var s=document.createElement("script");s.src="/_space/usage.js";s.defer=true;document.head.appendChild(s)})()</script>
@@ -25,7 +27,7 @@
   </head>
   <body>
     <!-- Full-bleed studio shell: top bar + split workspace + bottom lookbook, separated by 1px rules. -->
-    <header class="bar">
+    <header class="bar" data-space-bar>
       <div class="brand">
         <img class="logo" src="../icon.svg" alt="" />
         <div class="brand-text">
@@ -40,7 +42,7 @@
       </div>
 
       <div class="prefs">
-        <span class="status-pill" id="statusPill" aria-live="polite">
+        <span class="status-pill" id="statusPill" data-space-item aria-live="polite">
           <span class="status-dot" id="statusDot"></span>
           <span id="statusText"></span>
         </span>

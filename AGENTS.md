@@ -20,6 +20,12 @@ An ai-space app made inside ai-space (`docs/app-studio.md`). This directory is i
 - Keep all runtime data under `SPACE_APP_DATA_DIR`.
 - Call image models only through `src/model.ts` (`POST /api/model/image`) with `tag: "tryon"`; never name a hardcoded model in requests.
 - Keep `/_space/usage.js` and `/_space/feedback.js` injected at runtime in `public/index.html`.
+- **System bar.** Inside ai-space the page's header folds away and the panel's one bar stands over it.
+  Every control in the header the person needs carries `data-space-item` (`="main"` for the main
+  action, `="back"` for the way out of what is open), or it cannot be reached there; the logo, the name,
+  中 / EN and the theme button do not. Keep the `bar.js` line in `<head>` and the `space-bar` listener in
+  `app.ts` (docs/app-spec.md#the-system-bar in ai-space). What sits under the header reads its
+  height from `--bar` in `style.css`, which is 0 there.
 - Keep the three app page rules: full-bleed layout, complete `zh` / `en` dictionary with 中 / EN switch, and system / light / dark theme toggle applied in `<head>` before first paint.
 
 ## Commands

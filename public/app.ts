@@ -1172,6 +1172,13 @@ themeBtn.addEventListener("click", () => {
   savePref("outfit-studio.theme", theme);
   paint();
 });
+// In the system bar the panel's language and theme hold, and change while the page is open; not saved.
+addEventListener("space-bar", (e) => {
+  const panel = (e as CustomEvent<{ lang: Lang; theme: Theme }>).detail;
+  theme = panel.theme;
+  lang = panel.lang;
+  paint();
+});
 
 paint();
 void loadInitial();
